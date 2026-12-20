@@ -1,14 +1,27 @@
 # Learning Playwright 4x
 
-Hands-on Playwright examples in TypeScript, built step by step while learning the framework. The lesson folders in [tests/](tests/) cover test basics, annotations, code generation, browser contexts, and navigation.
+Learn Playwright with TypeScript by testing live sites in Chromium. Start with a page title, then work through login forms, tables, dropdowns, nested frames, popups, and JavaScript dialogs.
+
+[Saved logins](#16-reuse-a-wingify-login) · [Step screenshots](#17-capture-a-screenshot-after-each-step) · [Link filters](#chapter-9-find-and-filter-multiple-elements) · [Web tables](#chapter-10-read-a-web-table) · [Dropdowns](#chapter-11-select-dropdown-options) · [Frames and windows](#chapter-12-work-with-frames-and-windows) · [JavaScript dialogs](#chapter-13-handle-javascript-dialogs) · [Codex shortcuts](#create-a-test-with-codex)
 
 ## Setup
+
+Use Node.js 20 or later with npm. The browser examples need internet access. These commands install the dependencies and Chromium, then run the first test.
 
 ```bash
 git clone https://github.com/PramodDutta/LearningPlaywright4x.git
 cd LearningPlaywright4x
-npm install
-npx playwright install
+npm ci
+npx playwright install chromium
+npx playwright test tests/01_Playwright_Basic/01_example.spec.ts
+```
+
+Chromium opens with a 1920 × 1080 viewport by default. When a lesson calls `page.pause()`, choose **Resume** in the Playwright Inspector to continue. After the run, open `tta-report/index.html` to see the results.
+
+If you don't have a Wingify account, use this command to skip the three tests that need a saved login.
+
+```bash
+npx playwright test --grep-invert '07_Session_Storage' --workers=1
 ```
 
 ## Project Structure
@@ -29,27 +42,63 @@ LearningPlaywright4x/
 │   ├── 04_BCP_Browser_BrowserContext_Page/
 │   │   ├── 08_BCP_Example.spec.ts
 │   │   └── 09_TC_TTA_Cart_FullHD_iPhone.spec.ts
-│   └── 05_Locator_Commands/
-│       └── 10_TC_Navigation.spec.ts
+│   ├── 05_Locator_Commands/
+│   │   ├── 10_TC_Navigation.spec.ts
+│   │   ├── 11_Project_VWO.spec.ts
+│   │   ├── 12_Project2_VWO_Freetrial.spec.ts
+│   │   └── xpath_practice.png
+│   ├── 06_Playwright_Locators/
+│   │   ├── 13_PW_Locators_Wingify.spec.ts
+│   │   ├── 14_PW_Locators_CURA.spec.ts
+│   │   └── 15_TTA_Cart.login.spec.ts
+│   ├── 07_Session_Storage/
+│   │   ├── SessionStorage.ts
+│   │   └── 16_TestWingifyDashboard.spec.ts
+│   ├── 08_CustomReporter/
+│   │   ├── 17_TTACart_CurtomReporter.spec.ts
+│   │   └── 17_TTACart_CurtomReporter.ts
+│   ├── 09_Multiple_Element_Filter/
+│   │   ├── 18_ME.spec.ts
+│   │   ├── 19_ME_Footer.spec.ts
+│   │   └── 20_ME_Filter.spec.ts
+│   ├── 10_Webtables/
+│   │   ├── 21_WT.spec.ts
+│   │   ├── 22_WT_PW_Filter.spec.ts
+│   │   ├── 23_WT.spec.ts
+│   │   ├── 24_WT_Checkbox.spec.ts
+│   │   ├── 25_WT_Pagination.spec.ts
+│   │   └── 26_WT_Pagination.spec.ts
+│   ├── 11_Web_Select_DropDown/
+│   │   ├── 27_DropDown.spec.ts
+│   │   ├── 28_L1_DropDown.spec.ts
+│   │   └── 28_L2_DropDown.spec.ts
+│   ├── 12_iframe_Windows/
+│   │   ├── 29_Iframe.spec.ts
+│   │   ├── 30_FrameSet.spec.ts
+│   │   ├── 31_Nested_Iframe.spec.ts
+│   │   └── 32_Windows.spec.ts
+│   └── 13_JS_Alerts/
+│       ├── 33_Simple_AlertJS.Alerts.spec.ts
+│       ├── 34_Confirmation_AlertJS.Alerts.spec.ts
+│       └── 35_Prompt.AlertJS.spec.ts
+├── util/
+│   ├── CustomReporter.ts             # Generates the TTA HTML report
+│   └── ai/                           # Failure analysis and run comparisons
+├── docs/images/                      # Illustrations used in this guide
+├── .env-sample                       # Wingify login settings for lesson 16
 ├── AGENTS.md                         # Codex test template shortcuts
 ├── playwright.config.ts              # Chromium test runner configuration
-├── .github/workflows/playwright.yml   # Tests on push / pull request
+├── .github/workflows/playwright.yml  # Tests on push / pull request
 └── package.json
 ```
 
-## Core Concept: Browser -> Context -> Page
+## How browsers, contexts, and pages fit together
 
-```
-Browser            (one launched Chromium / Firefox / WebKit process)
- └── BrowserContext  (an isolated, incognito-like session: own cookies, storage, cache)
-      └── Page         (a single tab inside that context)
-```
+![One Chromium browser contains an admin context and a viewer context, each with its own page and cookie jar.](docs/images/browser-contexts.webp)
 
-- **Browser**: expensive to start, so launch once and reuse.
-- **BrowserContext**: cheap and fully isolated. Use one per user or per test.
-- **Page**: the tab you drive (`goto`, `click`, `fill`, ...).
+Lesson 02 launches Chromium once and opens the same login URL twice. Each call to `browser.newContext()` creates an isolated session. If the admin signs in, their login cookie stays in the admin context. A second tab opened with `adminContext.newPage()` shares that session, while the viewer’s tab keeps its own. [See the two-user example.](tests/01_Playwright_Basic/02_multiple_context.ts)
 
-When you use `@playwright/test`, the runner shares a browser within each worker and gives each test a fresh context and page through fixtures. In library mode (plain `playwright`) you create and close all three yourself.
+With `@playwright/test`, each worker reuses a **browser**. Each test that requests the **page** fixture gets a fresh **context** and a tab to drive with actions such as `goto()` and `click()`. In library mode, your script manages that lifecycle.
 
 ---
 
@@ -178,7 +227,9 @@ npx playwright test tests/01_Playwright_Basic/04_tta-verify.spec.ts
 
 File: [05_TTA_Cart_Codegen.spec.ts](tests/03_Playwright_Codegen/05_TTA_Cart_Codegen.spec.ts)
 
-The recorded flow opens the TTA cart, fills the username and password fields, submits the login form, and checks the error message for invalid credentials. It demonstrates `locator()`, `click()`, `fill()`, and `toContainText()`.
+![Codegen records a login attempt. On replay, the test checks the invalid-credentials message.](docs/images/codegen-login.webp)
+
+Codegen turns your interactions with the cart into Playwright actions. In this test, `fill()` enters the credentials and `click()` submits the form. The green check shows why a rejected login can pass the test. The `toContainText()` assertion retries until the error element contains the expected message or the assertion times out.
 
 ```bash
 npx playwright codegen https://app.thetestingacademy.com/playwright/ttacart/
@@ -203,7 +254,11 @@ npx playwright test tests/02_Test_Annotations/
 
 Files: [08_BCP_Example.spec.ts](tests/04_BCP_Browser_BrowserContext_Page/08_BCP_Example.spec.ts) and [09_TC_TTA_Cart_FullHD_iPhone.spec.ts](tests/04_BCP_Browser_BrowserContext_Page/09_TC_TTA_Cart_FullHD_iPhone.spec.ts).
 
-The first file defines a manual browser/context/page lifecycle function; it does not call the function or register a test. The second contains runnable tests that create contexts with a Full HD viewport, French locale, Paris timezone and geolocation, or a mobile viewport with touch support and a custom user agent. Each test closes its manually created context.
+![The same login form in a 1920 × 1080 desktop viewport and a 375 × 667 mobile viewport.](docs/images/viewport-emulation.webp)
+
+The two tests in lesson 09 both call `page.goto()` with the VWO login URL. The desktop test sets a 1920 × 1080 viewport, French locale, and Paris timezone and geolocation. The mobile test sets a 375 × 667 viewport, enables touch, and supplies an iPhone user agent. Both run in Chromium and set these options on `browser.newContext()` before opening the page.
+
+Lesson 08 shows the manual setup and cleanup in a standalone function. Lesson 09 registers the runnable tests and closes each context after navigation.
 
 ```bash
 npx playwright test tests/04_BCP_Browser_BrowserContext_Page/09_TC_TTA_Cart_FullHD_iPhone.spec.ts
@@ -219,30 +274,231 @@ This lesson calls `page.goto()` with a 4.5-second timeout, `waitUntil: 'load'`, 
 npx playwright test tests/05_Locator_Commands/10_TC_Navigation.spec.ts
 ```
 
-## Create a Test with Codex
+### 11–15. Form and login locators
 
-The project instructions in [AGENTS.md](AGENTS.md) define two chat shortcuts. In Codex, enter either command with your desired test title:
+| Lesson | What the example does |
+|---|---|
+| [11. Wingify login](tests/05_Locator_Commands/11_Project_VWO.spec.ts) | Uses CSS IDs to submit invalid credentials and print the sign-in error. |
+| [12. Wingify free trial](tests/05_Locator_Commands/12_Project2_VWO_Freetrial.spec.ts) | Enters an invalid email and uses XPath `contains()` to find and check the validation message. |
+| [13. Wingify textboxes](tests/06_Playwright_Locators/13_PW_Locators_Wingify.spec.ts) | Finds the email and password fields by role and accessible name, then fills them. |
+| [14. CURA appointment](tests/06_Playwright_Locators/14_PW_Locators_CURA.spec.ts) | Signs in using labeled fields and checks that the appointment heading appears. |
+| [15. TTA Cart locked-out user](tests/06_Playwright_Locators/15_TTA_Cart.login.spec.ts) | Finds the username by placeholder, submits the login form, and checks the exact text of the lockout alert. |
 
-```text
-create "verify the page loaded"
-create-pw "verify the page loaded"
+For examples of XPath predicates, functions, and axes, see the [XPath cheat sheet](tests/05_Locator_Commands/xpath_practice.png).
+
+### 16. Reuse a Wingify login
+
+[SessionStorage.ts](tests/07_Session_Storage/SessionStorage.ts) opens Chromium, signs in, and saves the browser context's cookies and local storage to `user-session.json`. The three [dashboard tests](tests/07_Session_Storage/16_TestWingifyDashboard.spec.ts) each start with a fresh context that loads this file through `storageState`.
+
+1. Copy [`.env-sample`](.env-sample) to `.env` in the repository root if you don't already have one. Set `VWO_USER` and `VWO_PASS` to your Wingify test account credentials.
+2. Check the `accountId` values in the dashboard URLs. Use accounts your login can access.
+3. Run the setup script from the repository root. Once it prints `Session saved to user-session.json`, run the tests.
+
+```bash
+npx tsx tests/07_Session_Storage/SessionStorage.ts
+npx playwright test tests/07_Session_Storage/
 ```
 
-Both insert this template with the title you provide:
+The first test calls `page.pause()`. In headed mode, choose **Resume** in the Inspector to continue. These tests take screenshots only on failure.
+
+Keep `.env` and `user-session.json` private. Git ignores both files. If the session expires, run the setup script again.
+
+### 17. Capture a screenshot after each step
+
+[Lesson 17](tests/08_CustomReporter/17_TTACart_CurtomReporter.spec.ts) repeats the locked-out login from lesson 15 in five named steps. The `stepWithScreenshot()` helper uses `test.step()` to label each action and `step.attach()` to add a PNG in a `finally` block. This captures the page even when an assertion fails.
+
+```bash
+npx playwright test tests/08_CustomReporter/
+```
+
+Open `tta-report/index.html` and select **TTA Cart locked_out_user @epic**. Compare the screenshots for **Enter password** and **Verify the locked-out user message** to see the alert appear. The [TTA reporter](util/CustomReporter.ts) matches each image to its step by name, starting with `step-0-screenshot`.
+
+## Compare TTA Cart reports
+
+Lesson 17 disables automatic screenshots, video, and tracing. To see the same login with a single screenshot and a video, run lesson 15.
+
+```bash
+npx playwright test tests/06_Playwright_Locators/15_TTA_Cart.login.spec.ts --project=chromium
+```
+
+Open `tta-report/index.html` in a browser to see the latest run. On macOS, use the command below. Select the test name to inspect its logs, screenshot, and video. Earlier runs are listed in `tta-report/history.html`.
+
+```bash
+open tta-report/index.html
+```
+
+The same run writes Allure results to `allure-results/`. To view them with the bundled Allure CLI, run the following command with Java available on your path.
+
+```bash
+npx allure serve allure-results
+```
+
+## Practice with links, tables, and dropdowns
+
+### Chapter 9. Find and filter multiple elements
+
+| Lesson | What to look for |
+|---|---|
+| [18. Account links](tests/09_Multiple_Element_Filter/18_ME.spec.ts) | Compare `allInnerTexts()`, which returns link labels, with `all()`, which returns locators you can use to read each `href`. |
+| [19. Footer links](tests/09_Multiple_Element_Filter/19_ME_Footer.spec.ts) | Scope the search to `footer a` and count the links in that part of the page. |
+| [20. Filter by text](tests/09_Multiple_Element_Filter/20_ME_Filter.spec.ts) | Narrow the account links to **Forgotten Password** or **Order History** with `filter({ hasText })`. |
+
+```bash
+npx playwright test tests/09_Multiple_Element_Filter/
+```
+
+If you see `Promise { <pending> }` in the console, add `await` before reading the attribute, as in `console.log(await link.getAttribute('href'))`. In headed mode, lesson 20 pauses in the Inspector. Choose **Resume** to continue.
+
+### Chapter 10. Read a web table
+
+| Lesson | How the test finds the data |
+|---|---|
+| [21. XPath](tests/10_Webtables/21_WT.spec.ts) | Build an XPath for each cell. When a cell contains **Helen Bennett**, read the country beside it with `following-sibling::td`. |
+| [22. Row filter](tests/10_Webtables/22_WT_PW_Filter.spec.ts) | Filter the same table by **Helen Bennett** and check that the third cell in the matching row contains `UK`. |
+| [23. Read every row](tests/10_Webtables/23_WT.spec.ts) | Loop through the sample table and use `allInnerTexts()` to print each row's data cells. |
+| [24. Row checkbox](tests/10_Webtables/24_WT_Checkbox.spec.ts) | Find the row containing `Rohan.Mehta` before clicking its checkbox. This keeps the click tied to the name even if the row moves. |
+
+#### Find a row across pages
+
+![The test clicks Next on page 1 and finds Luca Greco's row on page 2, where the country is Italy.](docs/images/table-pagination.webp)
+
+[Lesson 25](tests/10_Webtables/25_WT_Pagination.spec.ts) looks for **Luca Greco** on the current page. If the row is missing, the test clicks **Next** and searches again. If **Next** is disabled, the test stops with a `Row not found!` error.
+
+[Lesson 26](tests/10_Webtables/26_WT_Pagination.spec.ts) moves that loop into `findRowByName(page, name)`. Both tests currently pass `'Luca Greco'` and read the email and country from the matching row. Look for `luca@tta.dev Italy` in the output.
+
+```bash
+npx playwright test tests/10_Webtables/ --workers=1
+```
+
+#### Try both filters in one file
+
+Save these examples as `tests/filter.spec.ts` and run `npx playwright test tests/filter.spec.ts`.
 
 ```ts
 import { test, expect } from '@playwright/test';
 
-test('verify the page loaded', async ({ page }) => {
+test('find the password reset link in the account menu', async ({ page }) => {
+  await page.goto('https://app.thetestingacademy.com/playwright/multiple_element_filter');
+  const links = page.locator('a.list-group-item');
+  await expect(links.filter({ hasText: 'Forgotten Password' })).toHaveCount(1);
+});
+
+test('check the country for Helen Bennett', async ({ page }) => {
+  await page.goto('https://awesomeqa.com/webtable.html');
+  const row = page.locator('#customers tr').filter({ hasText: 'Helen Bennett' });
+  await expect(row.locator('td').nth(2)).toHaveText('UK');
+});
+```
+
+### Chapter 11. Select dropdown options
+
+![A native dropdown highlights Option 2. Custom controls show Pytest and JUnit as selected tags and a search for del that returns Delhi.](docs/images/dropdown-controls.webp)
+
+Check the element in the Inspector first. For a native HTML `<select>`, use `selectOption()`. For a custom menu, open the control and click a visible option.
+
+| Lesson | What to try |
+|---|---|
+| [27. Native select](tests/11_Web_Select_DropDown/27_DropDown.spec.ts) | Select **Option 2** with `page.selectOption('#dropdown', 'Option 2')`. |
+| [28 L1. Custom menus](tests/11_Web_Select_DropDown/28_L1_DropDown.spec.ts) | Open the language menu and choose **JavaScript** by role. Open the experience menu and choose **Mid-level (4-6 years)** by exact text. |
+| [28 L2. Search and multiple selections](tests/11_Web_Select_DropDown/28_L2_DropDown.spec.ts) | Pick **Cypress**, select **Pytest** and **JUnit** together, and add the `api-testing` and `security` tags. Type `del` in the city field and select **Delhi** when it appears. |
+
+Run one test at a time so you can inspect each selection before choosing **Resume**.
+
+```bash
+npx playwright test tests/11_Web_Select_DropDown/ --workers=1
+```
+
+## Practice with frames, windows, and dialogs
+
+### Chapter 12. Work with frames and windows
+
+![A vehicle form sits inside #frame-one. In the nested example, #pact1 contains #pact2, which contains #pact3 and the Playwright field.](docs/images/nested-frames.webp)
+
+An iframe embeds another document in the current page. Start with `page.frameLocator()` and look up fields inside that frame.
+
+- [29. Vehicle registration](tests/12_iframe_Windows/29_Iframe.spec.ts) fills the form in `#frame-one` and prints the submitted details. Check the console for `Hyundai i10`, then choose **Resume** in the Inspector.
+- [30. Named frames](tests/12_iframe_Windows/30_FrameSet.spec.ts) lists the `side`, `main`, and `footer` frames. It reads the heading in `main` and clicks the registration link in `side`.
+- [31. Nested iframes](tests/12_iframe_Windows/31_Nested_Iframe.spec.ts) fills one field at each of three levels. SelectorsHub uses the ID `pact1` twice. The `:visible` filter selects the displayed frame so Playwright can enter it without a strict mode violation.
+
+```ts
+const frame1 = page.frameLocator('iframe#pact1:visible');
+const frame2 = frame1.frameLocator('#pact2');
+const frame3 = frame2.frameLocator('#pact3');
+await frame3.locator('#glaf').fill('Playwright');
+```
+
+To read the hidden copy’s heading, use `:not(:visible)` on the iframe and read the text directly from the DOM.
+
+```ts
+const hiddenFrame = page.frameLocator('iframe#pact1:not(:visible)');
+console.log(await hiddenFrame.locator('h3').textContent()); // Dare for you
+```
+
+#### Open a popup and return to the parent
+
+![Click Here on the parent page opens a popup with the heading New Window.](docs/images/popup-window.webp)
+
+[Lesson 32](tests/12_iframe_Windows/32_Windows.spec.ts) starts listening for the popup **before** clicking the link. This catches the new page even if it opens immediately. The original `page` stays available after the popup closes.
+
+```ts
+const popupPromise = page.waitForEvent('popup');
+await page.getByText('Click Here').click();
+const popup = await popupPromise;
+await expect(popup.locator('h3')).toHaveText('New Window');
+await popup.close();
+await expect(page.locator('h3')).toHaveText('Opening a new window');
+```
+
+```bash
+npx playwright test tests/12_iframe_Windows/ --workers=1
+```
+
+### Chapter 13. Handle JavaScript dialogs
+
+![An alert offers OK, a confirmation offers Cancel and OK, and a prompt also has a text field filled with Pramod.](docs/images/javascript-dialogs.webp)
+
+Register `page.once('dialog', ...)` before the click. The handler runs for the next dialog and must accept or dismiss it so the click can finish.
+
+| Lesson | How the handler responds | Expected text in `#result` |
+|---|---|---|
+| [33. Alert](tests/13_JS_Alerts/33_Simple_AlertJS.Alerts.spec.ts) | `await dialog.accept()` | `You successfully clicked an alert` |
+| [34. Confirmation](tests/13_JS_Alerts/34_Confirmation_AlertJS.Alerts.spec.ts) | `await dialog.accept()` | `You clicked: Ok` |
+| [35. Prompt](tests/13_JS_Alerts/35_Prompt.AlertJS.spec.ts) | `await dialog.accept('Pramod')` | `You entered: Pramod` |
+
+Try the other branch in lesson 34. Switch the handler to `await dialog.dismiss()` and the assertion to `You clicked: Cancel`.
+
+```bash
+npx playwright test tests/13_JS_Alerts/
+```
+
+## Create a Test with Codex
+
+![The Codex command create-pw "Cart login" creates tests/cart-login.spec.ts when no destination or active test file is available.](docs/images/codex-test-shortcut.webp)
+
+The project instructions in [AGENTS.md](AGENTS.md) define two chat shortcuts. Enter either command in Codex with your desired test title.
+
+```text
+create "Cart login"
+create-pw "Cart login"
+```
+
+Both commands insert the same empty test.
+
+```ts
+import { test, expect } from '@playwright/test';
+
+test('Cart login', async ({ page }) => {
 
 });
 ```
 
-The destination is the file you specify, then the active test file if available. Otherwise, Codex creates `tests/verify-the-page-loaded.spec.ts`, deriving the filename from your title. Without a title, the test defaults to `Verify the page loaded`. Existing tests are preserved, and the test body stays empty for you to fill in. These are Codex chat commands.
+Codex uses the file you specify or the active test file if one is open. Otherwise, it derives the filename from the title and creates `tests/cart-login.spec.ts`. Existing tests stay in place. If you omit the title, the default is `Verify the page loaded`.
+
+To illustrate another lesson in the same style, start with the [Codex image prompts](docs/images/prompts.md).
 
 ## Test Runner vs Library Mode
 
-| | `@playwright/test` (01, 04-07, 09-10) | `playwright` library (02, 03, 08) |
+| | `@playwright/test` (01, 04–07, 09–35) | `playwright` library (02, 03, 08 and the lesson 16 setup script) |
 |---|---|---|
 | File naming | `*.spec.ts` | any `.ts` |
 | Browser / context / page | created for you (fixtures) | you create and close them |
@@ -258,26 +514,26 @@ From [playwright.config.ts](playwright.config.ts):
 - `fullyParallel: true`: tests run in parallel.
 - `forbidOnly: !!process.env.CI`: CI rejects accidental `test.only()` calls.
 - `retries`: 2 on CI, 0 locally.
-- `reporter: 'html'`: open the report with `npx playwright show-report`.
-- `trace: 'on-first-retry'`: records a trace when a test is retried.
-- `projects`: Chromium enabled (Firefox, WebKit, mobile configs are commented out).
+- Normal runs use Allure and the TTA HTML reporter. Discovery with `--list` prints test names to the terminal.
+- By default, Playwright captures screenshots and video for tests using the page fixture and collects a trace on the first retry. Lessons 16 and 17 override these settings with `test.use()`.
+- The Chromium project uses `headless: false` and a 1920 × 1080 viewport. Lesson 09 creates its own desktop and mobile contexts.
 
 ## Useful Commands
 
 ```bash
-npx playwright test                  # run all spec files
+npx playwright test                  # run all specs after the lesson 16 setup
 npx playwright test --list           # list discovered tests
 CI=1 npx playwright test --list       # check discovery and reject focused tests
-npx playwright test --headed         # run with a visible browser
+npx playwright test --workers=1      # inspect one test at a time
 npx playwright test --ui             # interactive UI mode
 npx playwright test --debug          # step through with the inspector
-npx playwright show-report           # open the HTML report
 npx playwright codegen https://sdet.live   # record actions into code
 ```
 
 ## CI
 
-[.github/workflows/playwright.yml](.github/workflows/playwright.yml) runs the suite on every push and pull request to `main` / `master`. It installs dependencies and Playwright browsers, runs `npx playwright test`, and uploads the HTML report as a build artifact.
+GitHub Actions runs the suite on pushes and pull requests to `main` or `master`. Download the `playwright-report` artifact from the workflow run, extract it, and open `index.html` to inspect the TTA report. [View the workflow.](.github/workflows/playwright.yml)
 
-The browser examples visit public practice sites and require internet access. The annotation lessons include intentional skips and an expected failure, so those outcomes are part of the examples.
-# Learn_Playwright
+The Ubuntu workflow runs the full suite. The current configuration opens a visible browser, so an unattended runner needs a display or a headless configuration. The workflow also leaves out the Wingify setup. On a fresh checkout, the three lesson 16 tests cannot load `user-session.json`.
+
+The annotation lesson deliberately fails the assertion in `cart total is wrong, BUG-451` to demonstrate `test.fail()`. The TTA report counts the failed assertion in its **Failed** total. Playwright accepts that outcome because the test is marked as an expected failure.
